@@ -93,8 +93,11 @@ n64/                      código do port (vídeo, áudio, save, controle, desen
 
 ## Problemas conhecidos
 
-- Depois de muito tempo jogando sem desligar, alguns gráficos podem sumir (por exemplo, os
-  meteoros da fase do Magma Dragoon). Desligar e ligar resolve.
+- Já foi visto, em versões de teste, alguns gráficos sumirem depois de muito tempo jogando
+  (por exemplo, os meteoros na fase do Magma Dragoon). A causa não foi confirmada e o
+  problema não foi reproduzido na versão atual. **Se acontecer, salve, desligue e ligue o
+  console: reiniciar o jogo resolve.** Depois, se puder, abra uma Issue contando a fase e
+  quanto tempo de jogo tinha.
 - O cartão SD não é lido em alguns flashcarts clones; por isso tudo fica dentro da ROM.
 
 ## Créditos
