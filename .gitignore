@@ -1,0 +1,18 @@
+# NUNCA versionar o jogo: ROMs, imagens de disco e dados extraidos
+*.z64
+*.n64
+*.v64
+*.bin
+*.cue
+*.iso
+*.chd
+*.str
+*.m1v
+*.wav
+*.wav64
+*.mkv
+n64/filesystem/
+n64/build/
+saida/
+deps/
+ferramentas/xa2wav
