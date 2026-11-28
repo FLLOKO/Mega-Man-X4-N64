@@ -1,0 +1,862 @@
+diff --git a/decomp/src/libgpu/prim.c b/decomp/src/libgpu/prim.c
+index 41a1a8e..5606880 100644
+--- a/decomp/src/libgpu/prim.c
++++ b/decomp/src/libgpu/prim.c
+@@ -1,6 +1,8 @@
+ #include <common.h>
+ #include <libgte.h>
+ #include <libgpu.h>
++/* (x, y) de 16 bits numa palavra da GPU, igual em little e big-endian */
++#define PSYZ_PACK2(a, b) ((u32)(u16)(a) | ((u32)(u16)(b) << 16))
+ 
+ u_short GetTPage(int tp, int abr, int x, int y) {
+     return getTPage(tp, abr, x, y);
+@@ -61,9 +63,9 @@ void SetDrawMove(DR_MOVE* p, RECT* rect, int x, int y) {
+     setlen(p, len);
+     p->code[0] = 0x01000000;
+     p->code[1] = 0x80000000;
+-    p->code[2] = *(int*)&rect->x;
++    p->code[2] = PSYZ_PACK2(rect->x, rect->y);
+     p->code[3] = (y << 0x10) | (x & 0xFFFF);
+-    p->code[4] = *(int*)&rect->w;
++    p->code[4] = PSYZ_PACK2(rect->w, rect->h);
+ }
+ 
+ void SetDrawLoad(DR_LOAD* p, RECT* rect) {
+@@ -74,8 +76,8 @@ void SetDrawLoad(DR_LOAD* p, RECT* rect) {
+     }
+     setlen(p, len);
+     p->code[0] = 0xA0000000;
+-    p->code[1] = *(int*)&rect->x;
+-    p->code[2] = *(int*)&rect->w;
++    p->code[1] = PSYZ_PACK2(rect->x, rect->y);
++    p->code[2] = PSYZ_PACK2(rect->w, rect->h);
+     p->code[len - 1] = 0x01000000;
+ }
+ 
+diff --git a/decomp/src/libgpu/sys.c b/decomp/src/libgpu/sys.c
+index 60229d6..8a88e23 100644
+--- a/decomp/src/libgpu/sys.c
++++ b/decomp/src/libgpu/sys.c
+@@ -3,6 +3,8 @@
+ #include <libgte.h>
+ #include <libgpu.h>
+ #include "libgpu_private.h"
++/* (x, y) de 16 bits numa palavra da GPU, igual em little e big-endian */
++#define PSYZ_PACK2(a, b) ((u32)(u16)(a) | ((u32)(u16)(b) << 16))
+ struct Debug {
+     // GPU version
+     // https://psx-spx.consoledev.net/graphicsprocessingunitgpu/#gpu-versions
+@@ -283,9 +285,9 @@ int MoveImage(RECT* rect, int x, int y) {
+ #else
+ #define MOVE_IMAGE_DATA_INDEX 2
+ #endif
+-    move_image[MOVE_IMAGE_DATA_INDEX + 0] = *(int*)&rect->x;
++    move_image[MOVE_IMAGE_DATA_INDEX + 0] = PSYZ_PACK2(rect->x, rect->y);
+     move_image[MOVE_IMAGE_DATA_INDEX + 1] = y << 0x10 | (u16)x;
+-    move_image[MOVE_IMAGE_DATA_INDEX + 2] = *(int*)&rect->w;
++    move_image[MOVE_IMAGE_DATA_INDEX + 2] = PSYZ_PACK2(rect->w, rect->h);
+ #undef MOVE_IMAGE_DATA_INDEX
+     return D_800B8920->addque2((int (*)(u_long, u_long))D_800B8920->cwc,
+                                (u_long)move_image, sizeof(move_image), 0);
+@@ -529,8 +531,8 @@ void SetDrawEnv(DR_ENV* dr_env, DRAWENV* env) {
+         rect.x -= env->ofs[0];
+         rect.y -= env->ofs[1];
+         PUSH_CODE = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+-        PUSH_CODE = *(u32*)&rect.x;
+-        PUSH_CODE = *(u32*)&rect.w;
++        PUSH_CODE = PSYZ_PACK2(rect.x, rect.y);
++        PUSH_CODE = PSYZ_PACK2(rect.w, rect.h);
+         rect.x += env->ofs[0];
+         rect.y += env->ofs[1];
+     }
+@@ -587,14 +589,14 @@ void SetDrawEnv2(DR_ENV* dr_env, DRAWENV* env) {
+             rect.x -= env->ofs[0];
+             rect.y -= env->ofs[1];
+             PUSH_CODE = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+-            PUSH_CODE = *(u32*)&rect.x;
+-            PUSH_CODE = *(u32*)&rect.w;
++            PUSH_CODE = PSYZ_PACK2(rect.x, rect.y);
++            PUSH_CODE = PSYZ_PACK2(rect.w, rect.h);
+             rect.x += env->ofs[0];
+             rect.y += env->ofs[1];
+         } else {
+             PUSH_CODE = 0x02000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+-            PUSH_CODE = *(u32*)&rect.x;
+-            PUSH_CODE = *(u32*)&rect.w;
++            PUSH_CODE = PSYZ_PACK2(rect.x, rect.y);
++            PUSH_CODE = PSYZ_PACK2(rect.w, rect.h);
+         }
+     }
+     setlen(dr, len - 1);
+@@ -699,8 +701,8 @@ int _clr(RECT* rect, u32 color) {
+         D_800E8640.code[4] =
+             0xE1000000 | *GPU_STATUS & 0x7FF | (color >> 0x1F) << 10;
+         D_800E8640.code[5] = CMD_MONOCHROME_RECTANGLE(color);
+-        D_800E8640.code[6] = *(s32*)&rect->x;
+-        D_800E8640.code[7] = *(s32*)&rect->w;
++        D_800E8640.code[6] = PSYZ_PACK2(rect->x, rect->y);
++        D_800E8640.code[7] = PSYZ_PACK2(rect->w, rect->h);
+         D_800E8640.code[8] = 0xFFFFFF | 0x03000000;
+         D_800E8640.code[9] =
+             _param(3) | 0xE3000000; // set drawing area top left
+@@ -714,8 +716,8 @@ int _clr(RECT* rect, u32 color) {
+         D_800E8640.code[1] =
+             0xE1000000 | *GPU_STATUS & 0x7FF | (color >> 0x1F) << 10;
+         D_800E8640.code[2] = CMD_FILL_RECTANGLE_IN_VRAM(color);
+-        D_800E8640.code[3] = *(s32*)&rect->x;
+-        D_800E8640.code[4] = *(s32*)&rect->w;
++        D_800E8640.code[3] = PSYZ_PACK2(rect->x, rect->y);
++        D_800E8640.code[4] = PSYZ_PACK2(rect->w, rect->h);
+     }
+     _cwc((u_long*)&D_800E8640);
+     return 0;
+@@ -747,8 +749,8 @@ int _dws(RECT* rect, u_long* data) {
+     *GPU_STATUS = STATUS_READY_TO_RECEIVE_CMD;
+     *GPU_DATA = CMD_CLEAR_CACHE;
+     *GPU_DATA = var_s4 ? 0xB0000000 : CMD_COPY_CPU_TO_VRAM;
+-    *GPU_DATA = *(s32*)&rect->x;
+-    *GPU_DATA = *(s32*)&rect->w;
++    *GPU_DATA = PSYZ_PACK2(rect->x, rect->y);
++    *GPU_DATA = PSYZ_PACK2(rect->w, rect->h);
+ 
+     while (var_s0--) {
+         *GPU_DATA = *data++;
+@@ -787,8 +789,8 @@ int _drs(RECT* rect, u_long* data) {
+     *GPU_STATUS = STATUS_READY_TO_RECEIVE_CMD;
+     *GPU_DATA = CMD_CLEAR_CACHE;
+     *GPU_DATA = CMD_COPY_VRAM_TO_CPU;
+-    *GPU_DATA = *(s32*)&rect->x;
+-    *GPU_DATA = *(s32*)&rect->w;
++    *GPU_DATA = PSYZ_PACK2(rect->x, rect->y);
++    *GPU_DATA = PSYZ_PACK2(rect->w, rect->h);
+ 
+     while (!(*GPU_STATUS & STATUS_READY_TO_SEND_VRAM_TO_CPU)) {
+         if (get_alarm()) {
+diff --git a/decomp/src/libsnd/playmode.c b/decomp/src/libsnd/playmode.c
+index 5cfcc19..e6168da 100644
+--- a/decomp/src/libsnd/playmode.c
++++ b/decomp/src/libsnd/playmode.c
+@@ -12,6 +12,10 @@ void Snd_SetPlayMode(
+     score->unk20 = l_count;
+ 
+     if (play_mode == 1) {
++#ifdef __psyz
++        { extern void _psyz_seq_reset(short, short); extern int n64_seq_starts;
++          score->unk21 = 0; _psyz_seq_reset(sep_access_num, seq_num); n64_seq_starts++; }
++#endif
+         _ss_score[sep_access_num][seq_num].flags |= SEQ_FLAG_1;
+         score->unk21 = 0;
+         score->play_mode = SSPLAY_PLAY;
+diff --git a/psyz/include/psyz/disc.h b/psyz/include/psyz/disc.h
+index a2cc242..f270d67 100644
+--- a/psyz/include/psyz/disc.h
++++ b/psyz/include/psyz/disc.h
+@@ -64,6 +64,7 @@ int Psyz_DiscLeadOut(const PsyzDisc* disc);
+  * @return 0 on success, -1 past the end of the image or on a read error
+  */
+ int Psyz_DiscReadSector(PsyzDisc* disc, int sector, unsigned char* out);
++int Psyz_DiscHasData(const PsyzDisc* disc, int sector);
+ 
+ /** @brief Description of the last Psyz_DiscOpen failure on this thread */
+ const char* Psyz_DiscLastError(void);
+diff --git a/psyz/include/psyz/spu.h b/psyz/include/psyz/spu.h
+index 35b3949..f0b7c91 100644
+--- a/psyz/include/psyz/spu.h
++++ b/psyz/include/psyz/spu.h
+@@ -138,6 +138,8 @@ unsigned char* Psyz_SpuGetRam(void);
+  * @param num_frames Number of stereo frames to generate
+  */
+ void Psyz_SpuPullSamples(short* out, int num_frames);
++/** Advance SPU/CD/root-counter time without producing samples (no audio backend). */
++void Psyz_SpuAdvanceSilent(int num_frames);
+ 
+ /**
+  * @brief Callback handed a copy of every batch Psyz_SpuPullSamples produces
+diff --git a/psyz/src/psyz/be_prims.h b/psyz/src/psyz/be_prims.h
+new file mode 100644
+index 0000000..8f0aedd
+--- /dev/null
++++ b/psyz/src/psyz/be_prims.h
+@@ -0,0 +1,91 @@
++// Big-endian (N64) support for PSY-Z's GPU packet path.
++//
++// Game code builds primitives as C structs (u_char r0,g0,b0,code; short x0,y0;
++// ...). On a little-endian host, reading those structs as u32 words yields the
++// exact GP0 words of a real PlayStation, which is what DispatchPackets and the
++// Draw_* backends expect. On a big-endian host the same reads come out
++// byte-reversed per field, so struct-built packets are rewritten here, field by
++// field, into the little-endian word layout. Packets that libgpu builds as whole
++// u32 values (DR_MODE, DR_TPAGE, DR_ENV, ...) are already correct and are left
++// alone.
++#ifndef PSYZ_BE_PRIMS_H
++#define PSYZ_BE_PRIMS_H
++#include <psyz/platform.h>
++#ifdef PLATFORM_BE
++
++static inline unsigned int be_bswap(unsigned int w) {
++    return (w >> 24) | ((w >> 8) & 0xFF00) | ((w << 8) & 0xFF0000) | (w << 24);
++}
++static inline unsigned int be_rot16(unsigned int w) { return (w >> 16) | (w << 16); }
++// u_char u, v; u_short clut/tpage
++static inline unsigned int be_uv(unsigned int w) {
++    return ((w & 0xFFFF) << 16) | (((w >> 16) & 0xFF) << 8) | (w >> 24);
++}
++
++// Number of words of a struct-built primitive with this code (0 = not a prim).
++static inline __attribute__((always_inline)) int be_prim_words(int code) {
++    if (code == 0x02) return 3;
++    if (code >= 0x20 && code < 0x40) {
++        int n = (code & 8) ? 4 : 3, tex = (code & 4) != 0, gou = (code & 0x10) != 0;
++        return 1 + n * (1 + tex) + (gou ? n - 1 : 0);
++    }
++    if (code >= 0x40 && code < 0x60) return (code & 8) ? -1 : ((code & 0x10) ? 4 : 3);
++    if (code >= 0x60 && code < 0x80)
++        return 2 + ((code & 4) ? 1 : 0) + (((code >> 3) & 3) == 0 ? 1 : 0);
++    return 0;
++}
++
++static inline __attribute__((always_inline)) int be_is_cmd_word(unsigned int w) {
++    unsigned int t = w >> 24;
++    return t >= 0xE0 && t <= 0xE7;
++}
++
++// Converts one packet in place into out[]. Returns 1 if it was a struct prim.
++static int be_normalize(const u_long* in, int len, u_long* out) {
++    unsigned int w0 = (unsigned int)in[0];
++    int code = (int)(w0 & 0xFF), words, k, i;
++    if (len <= 0) return 0;
++    if (len == 1 || (be_is_cmd_word(w0) && (len < 2 || be_is_cmd_word((unsigned int)in[1])))) {
++        for (i = 0; i < len; i++) out[i] = in[i];
++        return 0;
++    }
++    words = be_prim_words(code);
++    if (words == -1) {               // polyline: ends with 0x55555555
++        for (i = 1; i < len; i++)
++            if ((unsigned int)in[i] == 0x55555555u || (unsigned int)in[i] == 0x50005000u) break;
++        words = i < len ? i + 1 : 0;
++    }
++    if (words == 0 || words != len) {
++        for (i = 0; i < len; i++) out[i] = in[i];
++        return 0;
++    }
++    out[0] = be_bswap(w0);
++    k = 1;
++    if (code == 0x02) {
++        out[1] = be_rot16((unsigned int)in[1]);
++        out[2] = be_rot16((unsigned int)in[2]);
++    } else if (code < 0x40) {        // polygons
++        int n = (code & 8) ? 4 : 3, tex = code & 4, gou = code & 0x10;
++        for (i = 0; i < n; i++) {
++            if (gou && i > 0) { out[k] = be_bswap((unsigned int)in[k]); k++; }
++            out[k] = be_rot16((unsigned int)in[k]); k++;
++            if (tex) { out[k] = be_uv((unsigned int)in[k]); k++; }
++        }
++    } else if (code < 0x60) {        // lines
++        int gou = code & 0x10;
++        out[k] = be_rot16((unsigned int)in[k]); k++;
++        while (k < len) {
++            unsigned int w = (unsigned int)in[k];
++            if (w == 0x55555555u || w == 0x50005000u) { out[k] = w; k++; break; }
++            if (gou) { out[k] = be_bswap(w); k++; if (k >= len) break; w = (unsigned int)in[k]; }
++            out[k] = be_rot16(w); k++;
++        }
++    } else {                         // rectangles
++        out[k] = be_rot16((unsigned int)in[k]); k++;
++        if (code & 4) { out[k] = be_uv((unsigned int)in[k]); k++; }
++        if (((code >> 3) & 3) == 0) { out[k] = be_rot16((unsigned int)in[k]); k++; }
++    }
++    return 1;
++}
++#endif
++#endif
+diff --git a/psyz/src/psyz/disc.c b/psyz/src/psyz/disc.c
+index 5379427..e333f15 100644
+--- a/psyz/src/psyz/disc.c
++++ b/psyz/src/psyz/disc.c
+@@ -29,6 +29,12 @@ typedef struct {
+ } Segment;
+ 
+ struct PsyzDisc {
++    // ".pak": only the sectors a session uses (for consoles with small storage).
++    // Layout: "X4PK", u32 count (LE), count x u32 sector (LE, sorted), then
++    // count x 2352-byte raw sectors.
++    unsigned int* pak_sectors;
++    int pak_count;
++    long pak_data;
+     Segment segments[MAX_SEGMENTS];
+     int segment_count;
+     PsyzDiscTrack tracks[MAX_TRACKS];
+@@ -340,6 +346,48 @@ static int open_chd(PsyzDisc* disc, const char* path) {
+ }
+ #endif
+ 
++static unsigned int le32(const unsigned char* p) {
++    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int)p[3] << 24);
++}
++static int open_pak(PsyzDisc* disc, const char* path) {
++    unsigned char hdr[8];
++    FILE* f = fopen(path, "rb");
++    unsigned char* tab;
++    int last;
++    if (!f) {
++        set_error("%s: cannot open", path);
++        return -1;
++    }
++    if (fread(hdr, 1, 8, f) != 8 || memcmp(hdr, "X4PK", 4) != 0) {
++        fclose(f);
++        set_error("%s: not a sector pack", path);
++        return -1;
++    }
++    disc->pak_count = (int)le32(hdr + 4);
++    disc->pak_sectors = malloc(sizeof(unsigned int) * (disc->pak_count + 1));
++    tab = malloc(4 * (size_t)disc->pak_count + 1);
++    if (!disc->pak_sectors || !tab ||
++        fread(tab, 4, (size_t)disc->pak_count, f) != (size_t)disc->pak_count) {
++        free(tab);
++        fclose(f);
++        set_error("%s: truncated", path);
++        return -1;
++    }
++    for (int i = 0; i < disc->pak_count; i++) {
++        disc->pak_sectors[i] = le32(tab + 4 * i);
++    }
++    free(tab);
++    fclose(f);
++    disc->pak_data = 8 + 4L * disc->pak_count;
++    last = disc->pak_count ? (int)disc->pak_sectors[disc->pak_count - 1] : 0;
++    {
++        Segment* segment = add_segment(disc, path, PSYZ_DISC_SECTOR_SIZE, (long)(last + 1) * PSYZ_DISC_SECTOR_SIZE);
++        if (!segment) return -1;
++    }
++    add_track(disc, 1, PSYZ_DISC_TRACK_MODE2, 0);
++    return 0;
++}
++
+ PsyzDisc* Psyz_DiscOpen(const char* path) {
+     PsyzDisc* disc;
+     int result;
+@@ -353,7 +401,9 @@ PsyzDisc* Psyz_DiscOpen(const char* path) {
+         set_error("%s", "out of memory");
+         return NULL;
+     }
+-    if (has_extension(path, ".cue")) {
++    if (has_extension(path, ".pak")) {
++        result = open_pak(disc, path);
++    } else if (has_extension(path, ".cue")) {
+         result = open_cue(disc, path);
+     } else if (has_extension(path, ".chd")) {
+ #ifdef PSYZ_CHD
+@@ -375,6 +425,7 @@ PsyzDisc* Psyz_DiscOpen(const char* path) {
+ }
+ 
+ void Psyz_DiscClose(PsyzDisc* disc) {
++    if (disc) free(disc->pak_sectors);
+     if (!disc) {
+         return;
+     }
+@@ -450,6 +501,24 @@ void Psyz_DiscMakeSector(int sector, int mode, const unsigned char* data, unsign
+     synthesize(sector, mode, 2048, data, out);
+ }
+ 
++/* 1 = setor com dados guardados; 0 = dentro do disco mas fora do pacote (ex.: musica
++ * XA que nao cabe no cartucho); -1 = fora do disco */
++int Psyz_DiscHasData(const PsyzDisc* disc, int sector) {
++    int inside = 0;
++    if (!disc || sector < 0) return -1;
++    for (int i = 0; i < disc->segment_count; i++)
++        if (sector >= disc->segments[i].start && sector < disc->segments[i].start + disc->segments[i].count) { inside = 1; break; }
++    if (!inside) return -1;
++    if (!disc->pak_sectors) return 1;
++    int lo = 0, hi = disc->pak_count - 1;
++    while (lo <= hi) {
++        int mid = (lo + hi) / 2;
++        if ((int)disc->pak_sectors[mid] == sector) return 1;
++        if ((int)disc->pak_sectors[mid] < sector) lo = mid + 1; else hi = mid - 1;
++    }
++    return 0;
++}
++
+ int Psyz_DiscReadSector(PsyzDisc* disc, int sector, unsigned char* out) {
+     unsigned char data[PSYZ_DISC_SECTOR_SIZE];
+     const Segment* segment = NULL;
+@@ -468,6 +537,38 @@ int Psyz_DiscReadSector(PsyzDisc* disc, int sector, unsigned char* out) {
+         return -1;
+     }
+     index = sector - segment->start;
++#ifdef PSYZ_SECTOR_LOG
++    {
++        static FILE* log;
++        if (!log && getenv("PSYZ_SECTOR_LOG")) log = fopen(getenv("PSYZ_SECTOR_LOG"), "w");
++        if (log) fprintf(log, "%d\n", sector);
++    }
++#endif
++    if (disc->pak_sectors) {
++        int lo = 0, hi = disc->pak_count - 1, found = -1;
++        while (lo <= hi) {
++            int mid = (lo + hi) / 2;
++            if ((int)disc->pak_sectors[mid] == sector) { found = mid; break; }
++            if ((int)disc->pak_sectors[mid] < sector) lo = mid + 1; else hi = mid - 1;
++        }
++        if (found < 0) {     // not in the pack: an empty data sector
++            memset(data, 0, sizeof(data));
++            synthesize(sector, 2, 2048, data, out);
++            return 0;
++        }
++        index = 0;
++        if (disc->file_segment != segment) {
++            if (disc->file) fclose(disc->file);
++            disc->file = fopen(segment->path, "rb");
++            disc->file_segment = disc->file ? segment : NULL;
++            if (!disc->file) return -1;
++        }
++        if (fseek(disc->file, disc->pak_data + (long)found * PSYZ_DISC_SECTOR_SIZE, SEEK_SET) != 0 ||
++            fread(out, 1, PSYZ_DISC_SECTOR_SIZE, disc->file) != PSYZ_DISC_SECTOR_SIZE) {
++            return -1;
++        }
++        return 0;
++    }
+ #ifdef PSYZ_CHD
+     if (disc->chd) {
+         int frame = segment->chd_frame + index;
+diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
+index 2da4c84..bc8253b 100644
+--- a/psyz/src/psyz/libcd.c
++++ b/psyz/src/psyz/libcd.c
+@@ -366,6 +366,17 @@ static int xa_decode_user_mono_4bit(const unsigned char* user) {
+ static int xa_read_and_decode_sector(void) {
+     unsigned char sector[SECTOR_SIZE];
+     while (1) {
++        /* setor que nao esta no pacote (musica XA fora do cartucho): conta o tempo dele
++         * em silencio. O CD le 150 setores/s e o XA toca a 37800 Hz = 252 quadros por
++         * setor, entao a musica "dura" o mesmo que no PS1 e o fim dela chega na hora */
++        if (stream_sector >= 0 && Psyz_DiscHasData(g_disc, stream_sector) == 0) {
++            stream_sector++;
++            xa.cur_abs_sector++;
++            memset(xa.decoded, 0, 252 * 2 * sizeof(short));
++            xa.decoded_count = 252;
++            xa.decoded_pos = 0;
++            return 1;
++        }
+         if (!read_stream_sector(sector)) {
+             return 0; // end of disc or read error
+         }
+@@ -488,6 +499,36 @@ end:
+     return written;
+ }
+ 
++/* avanca o CD/XA n quadros de 44,1 kHz sem gerar amostras (sem saida de som) */
++void Psyz_CdSkipFrames(size_t n) {
++    int hit_eof = 0;
++    if (!is_playing || stream_sector < 0) return;
++    if (CD_mode & CdlModeDA) {
++        while (n > 0) {
++            if (cd_buf_pos >= cd_buf_count) {
++                u_char tmp[SECTOR_SIZE];
++                if (!read_stream_sector(tmp)) { is_playing = 0; hit_eof = 1; break; }
++                cd_buf_count = SECTOR_SIZE / (N_CHANNELS * SAMPLE_SIZE); cd_buf_pos = 0;
++            }
++            size_t a = cd_buf_count - cd_buf_pos; if (a > n) a = n;
++            cd_buf_pos += a; n -= a;
++        }
++    } else if ((CD_mode & CdlModeRT) && xa.active) {
++        /* quadros de entrada (37,8 kHz) consumidos = parte inteira da fase acumulada */
++        unsigned long long ph = (unsigned long long)xa.phase + (unsigned long long)XA_STEP_Q16 * n;
++        unsigned long long k = ph >> 16;
++        xa.phase = (unsigned)(ph & 0xFFFF);
++        while (k > 0) {
++            if (xa.decoded_pos >= xa.decoded_count) {
++                if (!xa_read_and_decode_sector()) { is_playing = 0; xa.active = 0; hit_eof = 1; break; }
++            }
++            unsigned long long a = (unsigned long long)(xa.decoded_count - xa.decoded_pos); if (a > k) a = k;
++            xa.decoded_pos += (int)a; k -= a;
++        }
++    }
++    if (hit_eof && CD_cbready) CD_cbready(CdlDataEnd, NULL);
++}
++
+ static PsyzCdAudioOverrideCB audio_override_cb = NULL;
+ void Psyz_CdSetAudioOverride(PsyzCdAudioOverrideCB cb) {
+     Psyz_AudioLock();
+@@ -983,3 +1024,12 @@ u_long StFreeRing(u_long* base) {
+     NOT_IMPLEMENTED;
+     return 0;
+ }
++
++/* N64: estado do XA para a saida de musica (n64_audio.c): setor atual, filtro e mudo */
++int Psyz_CdXaState(int* sector, int* file, int* channel, int* muted) {
++    *sector = stream_sector; *file = xa.filter_file; *channel = xa.filter_channel; *muted = is_muted;
++    return is_playing && stream_sector >= 0 && (CD_mode & CdlModeRT) && xa.active;
++}
++void Psyz_CdGetMix(int* ll, int* rl, int* lr, int* rr, int* passthrough) {
++    *ll = ctx.cd_src_l_dst_l; *rl = ctx.cd_src_r_dst_l; *lr = ctx.cd_src_l_dst_r; *rr = ctx.cd_src_r_dst_r; *passthrough = enable_passthrough;
++}
+diff --git a/psyz/src/psyz/libgpu.c b/psyz/src/psyz/libgpu.c
+index 7bd77ea..b9476ef 100644
+--- a/psyz/src/psyz/libgpu.c
++++ b/psyz/src/psyz/libgpu.c
+@@ -1,4 +1,5 @@
+ #include <psyz.h>
++#include "be_prims.h"
+ #include <libgpu.h>
+ #include "../../../decomp/src/libgpu/libgpu_private.h"
+ #include <psyz/log.h>
+@@ -151,7 +152,21 @@ static void GPU_Enqueue(u_long* packets) {
+         // fast path for 32-bit systems
+         while (1) {
+             if (env->len > 0) {
++#ifdef PLATFORM_BE
++                static u_long be_buf[256];
++                /* atalho: retangulo/sprite montado como struct (o caso mais comum)
++                 * vai direto ao backend, sem converter para palavras do PS1 */
++                extern int Draw_PushRectBE(const u_long* p, int len);
++                unsigned int c0 = (unsigned int)env->code[0] & 0xFF;
++                if (c0 >= 0x20 && c0 < 0x80 && (int)env->len == be_prim_words((int)c0) &&
++                    !be_is_cmd_word((unsigned int)env->code[0]) && Draw_PushRectBE((const u_long*)env->code, (int)env->len)) {
++                } else if (env->len <= 256) {
++                    be_normalize((u_long*)env->code, (int)env->len, be_buf);
++                    DispatchPackets(be_buf, (int)env->len);
++                }
++#else
+                 DispatchPackets((u_long*)env->code, (int)env->len);
++#endif
+             }
+             if (isendprim(env)) {
+                 break;
+@@ -187,6 +202,12 @@ static void GPU_Enqueue(u_long* packets) {
+             // fine on both 32-bit and 64-bit compiled code.
+             // But primitives are mapped from structs, we need to align the data
+             int code = getcode(env) & ~3;
++#ifdef PSYZ_PKT_STATS
++            {
++                extern void psyz_pkt_stat(int code, int len, const u_long* w);
++                psyz_pkt_stat(getcode(env), (int)env->len, env->code);
++            }
++#endif
+             if (code >= 0x20 && code < 0x80) {
+                 // it is a prim, we need to split
+                 u32* prim_data = (u32*)env->code;
+@@ -212,6 +233,10 @@ static void GPU_Enqueue(u_long* packets) {
+ // Weird fix due to addque2 calling the callback with two u_long params
+ static int GPU_EnqueueTrampoline(u_long p1, u_long p2) {
+     GPU_Enqueue((u_long*)p1);
++#ifdef PSYZ_IMMEDIATE_TEST
++    // testing aid: behave like the 32-bit fast path (draw right away)
++    Psyz_GpuExeque();
++#endif
+     return 0;
+ }
+ 
+@@ -227,7 +252,15 @@ static int GPU_DataRead(RECT* rect, u_long* data) {
+ }
+ static int psyz_cwb(u32* data, s32 n) {
+     if (n > 0) {
++#ifdef PLATFORM_BE
++        static u_long be_buf[256];
++        if (n <= 256) {
++            be_normalize((u_long*)data, n, be_buf);
++            DispatchPackets(be_buf, n);
++        }
++#else
+         Draw_PushPrim((u_long*)data, n);
++#endif
+     }
+     return 0;
+ }
+@@ -252,8 +285,8 @@ static int psyz_clr(RECT* rect, u32 color) {
+     setlen(&clear_cmd, 4);
+     clear_cmd.code[0] = 0xE6000000; // mask bit setting
+     clear_cmd.code[1] = (color & 0xFFFFFF) | 0x02000000;
+-    clear_cmd.code[2] = (u_long) * (u32*)&rect->x;
+-    clear_cmd.code[3] = (u_long) * (u32*)&rect->w;
++    clear_cmd.code[2] = (u_long)((u16)rect->x | ((u32)(u16)rect->y << 16));
++    clear_cmd.code[3] = (u_long)((u16)rect->w | ((u32)(u16)rect->h << 16));
+ #else
+     // Needs a sync so 0xE1 CMDs can update GPU_STATUS before it gets used.
+     Psyz_GpuExeque();
+diff --git a/psyz/src/psyz/libsnd.c b/psyz/src/psyz/libsnd.c
+index 33290fa..acfb3b4 100644
+--- a/psyz/src/psyz/libsnd.c
++++ b/psyz/src/psyz/libsnd.c
+@@ -59,7 +59,149 @@ void _SsInit(void) {
+ 
+ // void _SsVmFlush(void) { NOT_IMPLEMENTED; }
+ 
+-void _SsSeqPlay(short arg0, short arg1) { NOT_IMPLEMENTED; }
++/* ---- v131: sequenciador SEQ/SEP (o PSY-Z deixava vazio, entao as vinhetas do jogo, como
++ * pegar vida, tanque de energia e coracao, nao tocavam). Chamado a 60 Hz pelo SsSeqCalledTbyT.
++ * Le os eventos MIDI do jeito do formato SEQ do PS1 e toca as notas com SsUtKeyOn/Off. ---- */
++#define SQ_S 32
++#define SQ_T 16
++#define SQ_NOTES 24
++typedef struct { unsigned char* pos; long long rem; unsigned char run; unsigned char active; } SqState;
++static SqState sq_st[SQ_S][SQ_T];
++typedef struct { short key, voice, vab, prog, tone; unsigned char ch, note; } SqNote;
++static SqNote sq_notes[SQ_NOTES];
++static int sq_inited;
++static int sq_rr = 23;
++int n64_seq_on, n64_seq_fail;
++int n64_sq_dbg[8];   /* acesso, seq, vab, prog, tons do prog, tom usado, min, max */
++static void sq_init(void) { if (!sq_inited) { for (int i = 0; i < SQ_NOTES; i++) sq_notes[i].voice = -1; sq_inited = 1; } }
++static int sq_varlen(unsigned char** p) {
++    int v = 0; unsigned char c;
++    do { c = *(*p)++; v = (v << 7) | (c & 0x7F); } while (c & 0x80);
++    return v;
++}
++static void sq_note_off(short key, int ch, int note) {
++    sq_init();
++    for (int i = 0; i < SQ_NOTES; i++) {
++        SqNote* n = &sq_notes[i];
++        if (n->voice >= 0 && n->key == key && (ch < 0 || (n->ch == ch && n->note == note))) {
++            int ev = _snd_ev_flag; _snd_ev_flag = 0;
++            SsUtKeyOffV(n->voice);
++            _snd_ev_flag = ev;
++            n->voice = -1;
++        }
++    }
++}
++static void sq_note_on(struct SeqStruct* sc, short key, int ch, int note, int vel) {
++    sq_init();
++    int vab = sc->unk26, prog = sc->programs[ch];
++    int vol = vel * sc->vol[ch] / 127, pan = sc->panpot[ch];
++    int vl = vol, vr = vol;
++    if (pan < 64) vr = vol * pan / 64; else if (pan > 64) vl = vol * (127 - pan) / 63;
++    ProgAtr pa;
++    if (SsUtGetProgAtr(vab, prog, &pa) != 0) return;
++    for (int t = 0; t < pa.tones && t < 16; t++) {
++        VagAtr va;
++        if (SsUtGetVagAtr(vab, prog, t, &va) != 0) continue;
++        if (note < va.min || note > va.max) continue;
++        /* v133: SsUtKeyOn escolhe a voz com _SsVmAlloc, que no PSY-Z e vazio (devolve -1):
++         * escolho eu uma voz livre (das altas para as baixas) e toco com SsUtKeyOnV */
++        short v = -1;
++        /* v136: 1a passada voz parada (0); 2a passada voz ja solta (2 = sem tecla, ainda soando:
++         * no N64 o envelope pode nao zerar, entao a voz parecia ocupada para sempre e cada nota
++         * roubava a anterior - a vinheta virava "bips" soltos, sem o eco das outras vozes) */
++        for (int pass = 0; pass < 2 && v < 0; pass++)
++            for (int k = 0; k < 24 && v < 0; k++) {
++                int c = (sq_rr + 23 - k) % 24;
++                int mine = 0;
++                for (int i = 0; i < SQ_NOTES; i++) if (sq_notes[i].voice == c) mine = 1;
++                long st = SpuGetKeyStatus(1u << c);
++                if (!mine && (st == 0 || (pass == 1 && st == 2))) v = (short)c;
++            }
++        if (v >= 0) sq_rr = (v + 23) % 24;   /* gira: a proxima nota tenta a voz de baixo */
++        if (v < 0) {                                  /* tudo ocupado: reaproveita uma nota nossa */
++            for (int i = 0; i < SQ_NOTES && v < 0; i++) if (sq_notes[i].voice >= 0) {
++                v = sq_notes[i].voice; sq_notes[i].voice = -1;
++            }
++        }
++        if (v < 0) v = 23;
++        int ev = _snd_ev_flag; _snd_ev_flag = 0;
++        short r = SsUtKeyOnV(v, vab, prog, t, note, 0, vl, vr);
++        _snd_ev_flag = ev;
++        if (r < 0) { n64_seq_fail++; continue; }
++        n64_sq_dbg[2] = vab; n64_sq_dbg[3] = prog; n64_sq_dbg[4] = pa.tones; n64_sq_dbg[5] = t;
++        n64_sq_dbg[6] = va.min; n64_sq_dbg[7] = va.max;
++        n64_seq_on++;
++        int slot = 0;
++        for (int i = 0; i < SQ_NOTES; i++) if (sq_notes[i].voice < 0 || sq_notes[i].voice == v) { slot = i; break; }
++        sq_notes[slot] = (SqNote){ key, v, (short)vab, (short)prog, (short)t, (unsigned char)ch, (unsigned char)note };
++    }
++}
++void _psyz_seq_reset(short a, short s) {
++    sq_init();
++    n64_sq_dbg[0] = a; n64_sq_dbg[1] = s;
++    if (a < 0 || a >= SQ_S || s < 0 || s >= SQ_T) return;
++    struct SeqStruct* sc = &_ss_score[a][s];
++    sq_st[a][s].pos = sc->read_pos;
++    sq_st[a][s].rem = (long long)sc->unk84 * 3600;      /* primeiro intervalo (ja x10) */
++    sq_st[a][s].run = 0;
++    sq_st[a][s].active = 1;
++}
++int n64_seq_ticks, n64_seq_notes, n64_seq_starts;
++void _SsSeqPlay(short a, short s) {
++    if (a < 0 || a >= SQ_S || s < 0 || s >= SQ_T) return;
++    struct SeqStruct* sc = &_ss_score[a][s];
++    SqState* st = &sq_st[a][s];
++    short key = (short)(a | (s << 8));
++    if (!st->active || !st->pos || sc->play_mode != SSPLAY_PLAY) return;
++    n64_seq_ticks++;
++    long long step = (long long)sc->unk50 * (sc->unk94 ? sc->unk94 : sc->unk8c) * 10;   /* res * bpm * 10 */
++    if (step <= 0) step = 480 * 120 * 10;
++    st->rem -= step;
++    int guard = 4096;
++    while (st->rem <= 0 && guard-- > 0) {
++        unsigned char* p = st->pos;
++        unsigned char b = *p;
++        if (b & 0x80) { st->run = b; p++; }
++        unsigned char ev = st->run, ch = ev & 15;
++        int end = 0;
++        switch (ev & 0xF0) {
++        case 0x90: { int n = *p++, v = *p++;
++            if (v) { sq_note_on(sc, key, ch, n, v); n64_seq_notes++; } else sq_note_off(key, ch, n); } break;
++        case 0x80: { int n = *p++; p++; sq_note_off(key, ch, n); } break;
++        case 0xB0: { int c = *p++, v = *p++;
++            if (c == 7) sc->vol[ch] = v; else if (c == 10) sc->panpot[ch] = v; } break;
++        case 0xC0: sc->programs[ch] = *p++; break;
++        case 0xD0: p++; break;
++        case 0xA0: case 0xE0: p += 2; break;
++        default:
++            if (ev == 0xFF) {
++                int type = *p++;
++                if (type == 0x2F) { end = 1; break; }
++                if (type == 0x51) {
++                    int len = *p++;
++                    int us = (p[0] << 16) | (p[1] << 8) | p[2];
++                    if (us > 0) sc->unk94 = (60000000 + us / 2) / us;
++                    p += len;
++                } else { int len = sq_varlen(&p); p += len; }
++            } else end = 1;                        /* byte desconhecido: encerra com seguranca */
++        }
++        if (end) {
++            sq_note_off(key, -1, 0);
++            sc->unk21++;
++            if (sc->unk20 == SSPLAY_INFINITY || sc->unk21 < sc->unk20) {
++                st->pos = sc->read_pos; st->run = 0;
++                st->rem += (long long)sc->unk84 * 3600;
++                continue;
++            }
++            st->active = 0;
++            sc->play_mode = SSPLAY_PAUSE;
++            sc->flags &= ~SEQ_FLAG_1;
++            return;
++        }
++        st->pos = p;
++        st->rem += (long long)sq_varlen(&st->pos) * 10 * 3600;
++    }
++}
+ 
+ void _SsSndTempo(short arg0, short arg1) { NOT_IMPLEMENTED; }
+ 
+@@ -91,7 +233,11 @@ void _SsVmSetSeqVol(
+     NOT_IMPLEMENTED;
+ }
+ 
+-void _SsVmSeqKeyOff(s16 seq_sep_num) { NOT_IMPLEMENTED; }
++void _SsVmSeqKeyOff(s16 seq_sep_num) {
++    sq_note_off(seq_sep_num, -1, 0);
++    int a = seq_sep_num & 0xFF, s = (seq_sep_num >> 8) & 0xFF;
++    if (a < SQ_S && s < SQ_T) sq_st[a][s].active = 0;
++}
+ 
+ void vmNoiseOn(char voice) { NOT_IMPLEMENTED; }
+ 
+diff --git a/psyz/src/psyz/psyz_spu.c b/psyz/src/psyz/psyz_spu.c
+index e5b0ffa..eab200a 100644
+--- a/psyz/src/psyz/psyz_spu.c
++++ b/psyz/src/psyz/psyz_spu.c
+@@ -1,3 +1,4 @@
++#include <stdint.h>
+ #include <psyz.h>
+ #include <psyz/log.h>
+ #include <assert.h>
+@@ -105,6 +106,8 @@ typedef struct {
+     u8 delay_ticks;       // key-on -> envelope-start pipeline latency
+     u16 adsr_lo;          // mirrors SPU_VOICE_REG::adsr[0]
+     u16 adsr_hi;          // mirrors SPU_VOICE_REG::adsr[1]
++    unsigned keyon_gen;   // N64: conta key-ons (a saida de som recomeca o canal)
++    unsigned keyon_addr, keyon_loop; // N64: enderecos no key-on
+ } VoiceState;
+ 
+ // Full SPU state
+@@ -244,6 +247,7 @@ static void spu_key_on_voice(int v) {
+     vs->key_off = 0;
+     vs->delay_ticks = ENV_KEYON_DELAY_TICKS;
+     rxx->voice[v].volumex = 0;
++    vs->keyon_gen++; vs->keyon_addr = vs->cur_addr; vs->keyon_loop = vs->repeat_addr;
+ }
+ 
+ void Psyz_SpuWrite(unsigned int reg_offset, unsigned short value) {
+@@ -730,3 +734,91 @@ void Psyz_SpuPullSamples(short* out, int num_frames) {
+         tap(out, num_frames, spu_tap_user);
+     }
+ }
++
++/* Avanca o SPU no tempo sem gerar som (plataformas sem saida de audio, ex.: N64).
++ * O jogo depende do relogio do audio: contadores (sequenciador), posicao da musica
++ * do CD/XA (o fim da musica libera cenas, como a saida depois do chefe) e o fim das
++ * vozes (SpuGetKeyStatus). Aqui: contadores e CD andam igual; as vozes andam pelos
++ * blocos ADPCM so lendo as flags (sem decodificar) e o envelope so e calculado nas
++ * fases que mudam o estado (ataque, decaimento, soltura). */
++static void voice_skip_samples(VoiceState* vs, unsigned k) {
++    while (k > 0 && vs->active) {
++        if (vs->sample_idx >= ADPCM_BLOCK_SAMPLES) {
++            if (!vs->needs_decode && (vs->block_flags & 0x01)) {
++                if (!(vs->block_flags & 0x02)) { vs->active = 0; return; }
++                vs->cur_addr = vs->repeat_addr;
++            }
++            vs->needs_decode = 1;
++            vs->sample_idx = 0;
++        }
++        if (vs->needs_decode) {
++            vs->block_flags = spu.ram[(vs->cur_addr + 1) & (PSYZ_SPU_RAM_SIZE - 1)];
++            if (vs->block_flags & 0x04) vs->repeat_addr = vs->cur_addr;
++            vs->cur_addr = (vs->cur_addr + ADPCM_BLOCK_BYTES) & (PSYZ_SPU_RAM_SIZE - 1);
++            vs->needs_decode = 0;
++        }
++        unsigned m = ADPCM_BLOCK_SAMPLES - vs->sample_idx;
++        if (m > k) m = k;
++        vs->sample_idx += m;
++        k -= m;
++    }
++}
++void Psyz_SpuAdvanceSilent(int num_frames) {
++    static short scratch[1024 * 2];
++    if (num_frames <= 0) return;
++    Psyz_RcntAdd(num_frames);
++    if (!spu.initialized) return;
++    { extern void Psyz_CdSkipFrames(size_t n); Psyz_CdSkipFrames((size_t)num_frames); }   /* CD/XA */
++    (void)scratch;
++    SPU_RXX* rxx = (SPU_RXX*)&_spu_RXX->rxx;
++    for (int v = 0; v < PSYZ_SPU_NUM_VOICES; v++) {
++        VoiceState* vs = &spu.voice[v];
++        if (!vs->active) continue;
++        unsigned pitch = rxx->voice[v].pitch & 0x3FFF;
++        vs->sinc = pitch ? pitch << 4 : 1;
++        uint64_t pos = (uint64_t)vs->spos + (uint64_t)vs->sinc * (unsigned)num_frames;
++        voice_skip_samples(vs, (unsigned)(pos >> 16));
++        vs->spos = (unsigned)(pos & 0xFFFF);
++        if (!vs->active) { rxx->voice[v].volumex = 0; vs->env_vol = 0; continue; }
++        for (int i = 0; i < num_frames && vs->active;) {
++            if (vs->env_state == ADSR_SUSTAIN && !vs->key_off && !vs->delay_ticks) {
++                if (vs->env_vol == 0) vs->env_vol = 1;  /* segura: a voz continua tocando */
++                break;
++            }
++            if (vs->env_state == ADSR_OFF) break;
++            if (vs->env_state == ADSR_RELEASE && !vs->delay_ticks) {
++                /* soltura: pula direto para as amostras em que o envelope muda */
++                unsigned d = adsr_denominator((vs->adsr_hi & 0x1F) * 4);
++                unsigned skip = d - 1 - (vs->env_counter % d);
++                if (skip >= (unsigned)(num_frames - i)) { vs->env_counter += num_frames - i; break; }
++                vs->env_counter += skip; i += skip;
++            }
++            voice_envelope_step(vs);
++            i++;
++        }
++        rxx->voice[v].volumex = (unsigned short)vs->env_vol;
++    }
++}
++
++/* N64: retrato das vozes para a saida de som (n64_audio.c). O estado "de verdade" continua
++ * sendo o do Psyz_SpuAdvanceSilent; a saida so espelha: recomeca o canal a cada key-on,
++ * segue a altura (pitch) e o volume (envelope x volume da voz x volume geral). */
++typedef struct { unsigned gen, addr, loop; int on, env, pitch, vl, vr, rev; } PsyzSpuVoiceSnap;
++int Psyz_SpuSnapshot(PsyzSpuVoiceSnap* out, int* main_l, int* main_r, int* cd_l, int* cd_r, int* flags) {
++    SPU_RXX* rxx = (SPU_RXX*)&_spu_RXX->rxx;
++    if (!spu.initialized) return 0;
++    for (int v = 0; v < PSYZ_SPU_NUM_VOICES; v++) {
++        VoiceState* vs = &spu.voice[v];
++        out[v].gen = vs->keyon_gen; out[v].addr = vs->keyon_addr; out[v].loop = vs->keyon_loop;
++        out[v].on = vs->active && vs->env_state != ADSR_OFF;
++        out[v].env = vs->env_vol;
++        out[v].pitch = rxx->voice[v].pitch & 0x3FFF;
++        out[v].vl = voice_vol(rxx->voice[v].volume.left);
++        out[v].vr = voice_vol(rxx->voice[v].volume.right);
++        out[v].rev = (v < 16) ? ((rxx->rev_mode[0] >> v) & 1) : ((rxx->rev_mode[1] >> (v - 16)) & 1);
++    }
++    *main_l = clamp15(rxx->main_vol.left); *main_r = clamp15(rxx->main_vol.right);
++    *cd_l = rxx->cd_vol.left; *cd_r = rxx->cd_vol.right;
++    *flags = ((rxx->spucnt & SPU_CTRL_MASK_MUTE_SPU) ? 1 : 0) | ((rxx->spucnt & SPU_CTRL_MASK_CD_AUDIO_ENABLE) ? 2 : 0);
++    return 1;
++}

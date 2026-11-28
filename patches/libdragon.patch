@@ -1,0 +1,13 @@
+diff --git a/n64.mk b/n64.mk
+index 5d8f39c..c39f8b2 100644
+--- a/n64.mk
++++ b/n64.mk
+@@ -83,7 +83,7 @@ N64_C_AND_CXX_FLAGS += -ffunction-sections -fdata-sections -g -ffile-prefix-map=
+ N64_C_AND_CXX_FLAGS += -ffast-math -ftrapping-math -fno-associative-math
+ N64_C_AND_CXX_FLAGS += -DN64 -O2 -Wall -Werror -Wno-error=deprecated-declarations -fdiagnostics-color=always
+ N64_C_AND_CXX_FLAGS += -Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=unused-function -Wno-error=unused-parameter -Wno-error=unused-but-set-parameter -Wno-error=unused-label -Wno-error=unused-local-typedefs -Wno-error=unused-const-variable
+-N64_C_AND_CXX_FLAGS += -ftrivial-auto-var-init=pattern
++N64_C_AND_CXX_FLAGS += -ftrivial-auto-var-init=uninitialized
+ N64_CFLAGS = $(N64_C_AND_CXX_FLAGS) -std=gnu17
+ N64_CXXFLAGS = $(N64_C_AND_CXX_FLAGS) -std=gnu++17
+ N64_ASFLAGS = -mtune=vr4300 -march=vr4300 -mabi=o64 -Wa,--fatal-warnings -I$(N64_INCLUDEDIR)
