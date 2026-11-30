@@ -7,7 +7,7 @@ descompilação [sozud/mmx4](https://github.com/sozud/mmx4), a camada de compati
 > **Este repositório NÃO contém o jogo.** Não há ROM, gráficos, sons, músicas nem vídeos
 > aqui. Você monta a ROM a partir da **sua própria cópia** do disco (Mega Man X4, versão
 > americana). Não compartilhe a ROM gerada: ela contém o jogo da Capcom.
-
+> ROMs prontas encontradas na internet não são oficiais e não têm ligação com este projeto. Eu não distribuo nem autorizo a distribuição de ROMs.
 ## O que funciona
 
 - Campanha completa com X e com Zero, testada do começo ao fim no console de verdade.
