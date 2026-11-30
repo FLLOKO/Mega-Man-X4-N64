@@ -52,8 +52,8 @@ Na primeira montagem o script baixa e instala a libdragon na versão usada no pr
 ### 3. Montar
 
 ```bash
-git clone https://github.com/SEU_USUARIO/mmx4-n64
-cd mmx4-n64
+git clone https://github.com/FLLOKO/Mega-Man-X4-N64
+cd Mega-Man-X4-N64
 ./montar.sh "/caminho/Mega Man X4 (USA).bin" x       # ROM do X
 ./montar.sh "/caminho/Mega Man X4 (USA).bin" zero    # ROM do Zero
 ```
@@ -75,12 +75,17 @@ Copie a `.z64` para o cartão do flashcart e rode com o Expansion Pak instalado.
    - `mv/`: os vídeos, convertidos para MPEG-1 + áudio wav64.
 4. Compila e gera a ROM.
 
-| Vídeo | Resolução | Taxa |
-|---|---|---|
-| Logo da Capcom (138) | 256x192 | 455 kbps |
-| Abertura (139) | 256x144 | 352 kbps |
-| X (140 a 143) | 256x128 | 165 kbps |
-| Zero (144 a 148) | 256x128 | 110 kbps |
+| Vídeo | Resolução | ROM do X | ROM do Zero |
+|---|---|---|---|
+| Logo da Capcom (138) | 256x192 | 455 kbps | 455 kbps |
+| Abertura (139) | 256x144 | 352 kbps | 352 kbps |
+| Missões, meio da campanha (141, dos dois personagens) | 256x128 | 227 kbps | 114 kbps |
+| Vídeos do X (140, 142, 143) | 256x128 | 227 kbps | — |
+| Vídeos do Zero (144 a 148) | 256x128 | — | 114 kbps |
+| Som dos vídeos (22 kHz) | | 64 kbps | 48 kbps |
+
+A ROM do Zero tem quase 11 minutos de vídeo (a do X, 7), por isso as taxas dela são menores:
+as duas ocupam o cartucho inteiro de 64 MB.
 
 ## Estrutura
 
@@ -93,12 +98,12 @@ n64/                      código do port (vídeo, áudio, save, controle, desen
 
 ## Problemas conhecidos
 
-- Já foi visto, em versões de teste, alguns gráficos sumirem depois de muito tempo jogando
-  (por exemplo, os meteoros na fase do Magma Dragoon). A causa não foi confirmada e o
-  problema não foi reproduzido na versão atual. **Se acontecer, salve, desligue e ligue o
-  console: reiniciar o jogo resolve.** Depois, se puder, abra uma Issue contando a fase e
-  quanto tempo de jogo tinha.
+- Nos trechos mais pesados o N64 desenha menos quadros por segundo (55 a 30) para manter o
+  jogo na velocidade certa; a lógica e o controle continuam a 60. Isso pode passar uma
+  sensação de resposta mais lenta nesses trechos.
 - O cartão SD não é lido em alguns flashcarts clones; por isso tudo fica dentro da ROM.
+
+Achou outro problema? Abra uma Issue contando a fase, o personagem e, se puder, uma foto.
 
 ## Créditos
 
