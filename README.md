@@ -102,7 +102,8 @@ n64/                      código do port (vídeo, áudio, save, controle, desen
   jogo na velocidade certa; a lógica e o controle continuam a 60. Isso pode passar uma
   sensação de resposta mais lenta nesses trechos.
 - O cartão SD não é lido em alguns flashcarts clones; por isso tudo fica dentro da ROM.
-
+- corrigido gráficos que sumiam no segundo cenário do Magman Dragon
+- corrigido vídeos que eram pulados automaticamente.
 Achou outro problema? Abra uma Issue contando a fase, o personagem e, se puder, uma foto.
 
 ## Créditos
