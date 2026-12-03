@@ -4,6 +4,10 @@ Port não oficial de **Mega Man X4** (PlayStation) para o Nintendo 64, feito sob
 descompilação [sozud/mmx4](https://github.com/sozud/mmx4), a camada de compatibilidade
 [PSY-Z](https://github.com/sozud/psyz) e a biblioteca [libdragon](https://github.com/DragonMinded/libdragon).
 
+
+[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/2835-mega-man-x4/)
+
+
 > **Este repositório NÃO contém o jogo.** Não há ROM, gráficos, sons, músicas nem vídeos
 > aqui. Você monta a ROM a partir da **sua própria cópia** do disco (Mega Man X4, versão
 > americana). Não compartilhe a ROM gerada: ela contém o jogo da Capcom.
@@ -104,6 +108,7 @@ n64/                      código do port (vídeo, áudio, save, controle, desen
 - O cartão SD não é lido em alguns flashcarts clones; por isso tudo fica dentro da ROM.
 - corrigido gráficos que sumiam no segundo cenário do Magman Dragon
 - corrigido vídeos que eram pulados automaticamente.
+
 Achou outro problema? Abra uma Issue contando a fase, o personagem e, se puder, uma foto.
 
 ## Créditos
